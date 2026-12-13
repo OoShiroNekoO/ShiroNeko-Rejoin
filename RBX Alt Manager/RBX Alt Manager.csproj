@@ -1,0 +1,88 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <RootNamespace>RBX_Alt_Manager</RootNamespace>
+    <AssemblyName>ShiroNeko Rejoin</AssemblyName>
+    <LangVersion>8.0</LangVersion>
+    <Platforms>AnyCPU;x86</Platforms>
+    <Configurations>Debug;Release</Configurations>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- App.config is embedded and restored at startup (Program.cs), so the output config must equal the source file.
+         After changing packages: set this to true, build, copy the generated .exe.config over App.config, set back to false. -->
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\build\$(Configuration)\</OutputPath>
+    <ApplicationIcon>Resources\team_KX4_icon.ico</ApplicationIcon>
+    <ApplicationManifest>app1.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>true</Prefer32Bit>
+    <CefSharpAnyCpuSupport>true</CefSharpAnyCpuSupport>
+    <EmbeddedResourceUseDependentUponConvention>true</EmbeddedResourceUseDependentUponConvention>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <DisableFody Condition="'$(Configuration)' == 'Debug'">true</DisableFody>
+    <NoWarn>$(NoWarn);CS0168;CS0649;CS0169;CS0414;CS4014;CS1998;CS0618</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Messaging" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Deployment" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- CefSharp stays on 109: last version that supports Windows 7 -->
+    <PackageReference Include="CefSharp.WinForms" Version="109.1.110" />
+    <PackageReference Include="Costura.Fody" Version="5.7.0" PrivateAssets="all" />
+    <PackageReference Include="Esendex.TokenBucket" Version="1.0.7" />
+    <PackageReference Include="FCTB" Version="2.16.24" />
+    <PackageReference Include="libsodium-net" Version="0.10.0" />
+    <!-- its build targets need full-framework MSBuild; native DLLs are copied below instead -->
+    <PackageReference Include="Baseclass.Contrib.Nuget.Output" Version="2.1.0" ExcludeAssets="build" />
+    <PackageReference Include="log4net" Version="3.6.0" />
+    <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Net.Http.Headers" Version="2.2.8" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="7.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="7.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="7.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Primitives" Version="7.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Newtonsoft.Json.Schema" Version="3.0.15" />
+    <PackageReference Include="ObjectListView.Official" Version="2.9.1" />
+    <PackageReference Include="PuppeteerExtraSharp" Version="2.0.0" />
+    <PackageReference Include="PuppeteerSharp" Version="10.0.0" />
+    <PackageReference Include="RestSharp" Version="112.1.0" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />
+    <PackageReference Include="System.Net.Http.Json" Version="7.0.1" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="7.0.2" />
+    <PackageReference Include="System.Resources.Extensions" Version="7.0.0" />
+    <PackageReference Include="WebSocketSharp-netstandard" Version="1.0.1" />
+    <PackageReference Include="WindowsAPICodePack-Core" Version="1.1.2" />
+    <PackageReference Include="Yove.Proxy" Version="1.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="log4.config" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)libsodium-net/0.10.0/output\libsodium*.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="CopyLauncher" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\Launcher" DestinationFiles="$(TargetDir)RBX Alt Manager.exe" />
+  </Target>
+</Project>
