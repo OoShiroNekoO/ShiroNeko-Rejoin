@@ -664,7 +664,7 @@ namespace RBX_Alt_Manager
             public bool EverLaunched, ProcessSeen, NexusSeen;
             public DateTime NexusLostSince = DateTime.MinValue;
             public DateTime HungSince = DateTime.MinValue, DisconnectSince = DateTime.MinValue, TrimmedAt = DateTime.MinValue;
-            public string LogFile;
+            public string LogFile, LastStage;
         }
 
         // Crash breaker: เวลาที่แต่ละบัญชีต้องเปิดใหม่ (เพราะพัง/หลุด/เปิดไม่ขึ้น) นับเฉพาะในช่วง BreakerWindowMinutes ล่าสุด
@@ -695,6 +695,7 @@ namespace RBX_Alt_Manager
         private readonly Dictionary<long, long> RejoinUniverses = new Dictionary<long, long>(); // place -> universe ของแต่ละเกมที่กำลังเล่น
 
         private static readonly Regex DisconnectPattern = new Regex(@"Disconnection Notification|Sending disconnect with reason|Disconnect(?:ed)? from game|Lost connection|Connection lost|Error ?Code[ :=]+(\d{3})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex StagePattern = new Regex(@"\[FLog::SingleSurfaceApp\] setStage: \(stage:(\w+)\)", RegexOptions.Compiled);
         private static readonly Regex JoinPattern = new Regex(@"game_join_loadtime|Joining game", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         /// <summary>Roblox clients by the browser tracker id this app put on their command line, so each one can be tied to an account.</summary>
@@ -740,18 +741,33 @@ namespace RBX_Alt_Manager
 
                     if (!Directory.Exists(folder)) return null;
 
-                    foreach (FileInfo file in new DirectoryInfo(folder).GetFiles("*_Player_*_last.log").Where(f => f.LastWriteTime >= state.Launched.AddSeconds(-5)).OrderByDescending(f => f.LastWriteTime).Take(40))
-                        if (ReadLogPart(file.FullName, 0, 768 * 1024).Contains($"userid:{account.UserID},"))
+                    // userid only shows up once the client got into a game; browserid is written at startup, so a client
+                    // that never joined (and went straight back to the Home page) can still be found
+                    string browser = string.IsNullOrEmpty(account.BrowserTrackerID) ? null : $"browserid={account.BrowserTrackerID}";
+
+                    foreach (FileInfo file in new DirectoryInfo(folder).GetFiles("*_Player_*_last.log").Where(f => f.LastWriteTime >= state.Launched.AddSeconds(-5) && f.CreationTime >= state.Launched.AddSeconds(-30)).OrderByDescending(f => f.LastWriteTime).Take(40))
+                    {
+                        string head = ReadLogPart(file.FullName, 0, 768 * 1024);
+
+                        if (head.Contains($"userid:{account.UserID},") || (browser != null && head.Contains(browser)))
                         {
                             state.LogFile = file.FullName;
                             break;
                         }
+                    }
 
                     if (state.LogFile == null) return null;
                 }
 
                 long length = new FileInfo(state.LogFile).Length;
                 string tail = ReadLogPart(state.LogFile, Math.Max(0, length - 96 * 1024), 96 * 1024);
+
+                // new Roblox client: leaving or failing a game does not close the window, it goes back to the app's Home page
+                Match stage = StagePattern.Matches(tail).Cast<Match>().LastOrDefault();
+
+                if (stage != null) state.LastStage = stage.Groups[1].Value; // remembered, the line may scroll out of the tail later
+
+                if (state.LastStage == "LuaApp" || state.LastStage == "InitializedLuaApp") return "กลับหน้าหลัก ไม่อยู่ในเกม";
 
                 Match disconnect = DisconnectPattern.Matches(tail).Cast<Match>().LastOrDefault();
 
