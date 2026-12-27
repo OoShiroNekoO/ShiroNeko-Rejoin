@@ -406,7 +406,7 @@ namespace RBX_Alt_Manager
 
             RamCard = new CardPanel { Title = "จำกัดแรมต่อหน้าต่าง", Subtitle = "ใช้กับบัญชีที่กด เริ่ม ไว้ เมื่อ Roblox หน้าต่างไหนใช้แรมเกินที่ตั้ง จะล้างแรมหรือออกแล้วเข้าเกมใหม่ให้", Parent = SettingsPage };
 
-            AddSetting(RamCard, "RamLimitMB", 3000, 0, 32000); // SettingInputs[6]
+            AddSetting(RamCard, "RamLimitMB", 6000, 0, 32000); // SettingInputs[6]
 
             RamModeBox = new ComboBox { Name = "RamModeBox", Parent = RamCard, DropDownStyle = ComboBoxStyle.DropDownList, Font = Palette.F(10f) };
             RamModeBox.Items.AddRange(new object[] { "ปิด (ไม่เช็กแรม)", "ล้างแรมอย่างเดียว", "ออกแล้วเข้าเกมใหม่ทันที", "ล้างแรมก่อน ถ้ายังเกินค่อยเข้าเกมใหม่ (แนะนำ)" });
@@ -869,7 +869,15 @@ namespace RBX_Alt_Manager
 
             if (General.Exists("RejoinRequireNexus") && General.Get<bool>("RejoinRequireNexus") && since > grace) return "สคริปต์ไม่เชื่อมต่อ";
 
-            // 4. what Roblox itself reports
+            // 4. what Roblox itself reports, only when it was read recently: a failed presence request must not look like "left the game"
+            if (!(Presence.UpdatedAt.TryGetValue(account.UserID, out DateTime presenceAt) && (DateTime.Now - presenceAt).TotalSeconds < 60))
+            {
+                if (process == null) return since > grace ? "ไม่พบหน้าต่างเกม" : null;
+
+                label = "● เปิดเกมอยู่ (เช็กสถานะ Roblox ไม่ได้)";
+                return null;
+            }
+
             UserPresence presence = account.Presence;
 
             if (presence?.userPresenceType == UserPresenceType.InGame)
@@ -892,7 +900,7 @@ namespace RBX_Alt_Manager
         /// </summary>
         private string CheckMemory(Process process, RejoinState state, double since)
         {
-            int limit = Setting("RamLimitMB", 3000, 0), mode = Setting("RamLimitMode", RamTrimThenRestart, 0);
+            int limit = Setting("RamLimitMB", 6000, 0), mode = Setting("RamLimitMode", RamTrimThenRestart, 0);
 
             if (mode == RamOff || limit <= 0 || since < 60) return null; // ช่วงกำลังโหลดเกมแรมพุ่งได้ ไม่นับ
 
