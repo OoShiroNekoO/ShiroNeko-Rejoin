@@ -303,6 +303,22 @@ public static Color Lerp(this Color s, Color t, float k)
 
     public static bool IsConnectedToInternet() => InternetGetConnectedState(out int _, 0);
 
+    private static readonly System.Net.Http.HttpClient ProbeClient = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(6) };
+
+    /// <summary>
+    /// True when Roblox really answers. IsConnectedToInternet only knows that a network adapter is up, which stays true while the line itself is dead.
+    /// Any answer below 500 counts (the address itself returns an error page); no answer or a server error means launching a game cannot work now.
+    /// </summary>
+    public static System.Threading.Tasks.Task<bool> IsRobloxReachable(string Url = "https://auth.roblox.com/") => System.Threading.Tasks.Task.Run(async () =>
+    {
+        try
+        {
+            using (var response = await ProbeClient.GetAsync(Url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
+                return (int)response.StatusCode < 500;
+        }
+        catch { return false; }
+    });
+
 }
 
 public static class ImageExtensions

@@ -669,6 +669,7 @@ namespace RBX_Alt_Manager
 
         // Crash breaker: เวลาที่แต่ละบัญชีต้องเปิดใหม่ (เพราะพัง/หลุด/เปิดไม่ขึ้น) นับเฉพาะในช่วง BreakerWindowMinutes ล่าสุด
         private const int BreakerWindowMinutes = 15;
+        private const string OfflineStatus = "เน็ตหลุด รอเชื่อมต่อ...";
         private readonly Dictionary<long, List<DateTime>> RejoinRestarts = new Dictionary<long, List<DateTime>>();
 
         private List<DateTime> RecentRestarts(long id)
@@ -942,7 +943,7 @@ namespace RBX_Alt_Manager
                 // No internet: nothing can be checked or launched, and hammering the launcher only stacks up broken clients.
                 if (!Utilities.IsConnectedToInternet())
                 {
-                    foreach (long id in ids) RejoinStatus[id] = "เน็ตหลุด รอเชื่อมต่อ...";
+                    foreach (long id in ids) RejoinStatus[id] = OfflineStatus;
 
                     AccountsView.RefreshObjects(AccountsList.Where(a => RejoinStatus.ContainsKey(a.UserID)).ToList());
                     return;
@@ -957,6 +958,7 @@ namespace RBX_Alt_Manager
                 bool launched = (DateTime.Now - RejoinLastLaunch).TotalSeconds < launchDelay; // keep the gap between two launches
                 Dictionary<long, long> ramById = new Dictionary<long, long>(); // ใช้ในสรุป Webhook
                 bool anyTripped = false;
+                bool? reachable = null; // asked at most once per tick, and only when an account has to be launched
 
                 foreach (long id in ids)
                 {
@@ -988,6 +990,18 @@ namespace RBX_Alt_Manager
 
                             continue;
                         }
+                    }
+
+                    if (reachable == null) reachable = await Utilities.IsRobloxReachable();
+
+                    if (!RejoinIds.Contains(id)) continue; // Stop was pressed while waiting for the answer
+
+                    if (reachable == false)
+                    {
+                        // เน็ตหลุดหรือ Roblox ล่ม: รอเฉย ๆ ไม่เปิดเกม และล้างตัวนับ เพราะที่พังก่อนหน้านี้มาจากเน็ต ไม่ใช่จากบัญชี
+                        RejoinRestarts.Remove(id);
+                        RejoinStatus[id] = OfflineStatus;
+                        continue;
                     }
 
                     if (problem != null && BreakerTripped(id, out int restarts))
@@ -1048,7 +1062,16 @@ namespace RBX_Alt_Manager
                     }
                     catch (Exception x) { result = x.Message; }
 
-                    if (result != "Success")
+                    if (result != "Success" && !await Utilities.IsRobloxReachable())
+                    {
+                        // the line died during the launch: the error (often "session expired") is about the network, not the account
+                        reachable = false;
+                        RejoinRestarts.Remove(id);
+                        Program.Logger.Error($"Rejoin: launch of {account.Username} failed because Roblox cannot be reached");
+
+                        if (RejoinIds.Contains(id)) RejoinStatus[id] = OfflineStatus;
+                    }
+                    else if (result != "Success")
                     {
                         string reason = Regex.Replace(result ?? "ไม่ทราบสาเหตุ", @"\s+", " ");
 
